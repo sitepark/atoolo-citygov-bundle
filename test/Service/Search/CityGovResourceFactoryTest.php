@@ -36,27 +36,48 @@ class CityGovResourceFactoryTest extends TestCase
 
     public function testAccept(): void
     {
-        $factory = $this->createFactory();
-        $document = $this->createDocument('/test.php');
+        $factory = $this->createFactory(addAlternativeDocuments: true);
+        $document = $this->createDocument('/test.php?cg_at_id=1');
         $this->assertTrue(
             $factory->accept($document, ResourceLanguage::default()),
             'should be accepted',
         );
     }
 
-    public function testAcceptWithQueryString(): void
+    public function testAcceptWithoutAlternativeTitleParam(): void
+    {
+        $factory = $this->createFactory(addAlternativeDocuments: true);
+        $document = $this->createDocument('/test.php');
+        $this->assertFalse(
+            $factory->accept($document, ResourceLanguage::default()),
+            'should be left to the default resource factories',
+        );
+    }
+
+    public function testAcceptWithOtherQueryString(): void
+    {
+        $factory = $this->createFactory(addAlternativeDocuments: true);
+        $document = $this->createDocument('/test.php?date=1767225600');
+        $this->assertFalse(
+            $factory->accept($document, ResourceLanguage::default()),
+            'should be left to the default resource factories,'
+            . ' which keep the query string',
+        );
+    }
+
+    public function testAcceptWithoutAlternativeDocuments(): void
     {
         $factory = $this->createFactory();
         $document = $this->createDocument('/test.php?cg_at_id=1');
-        $this->assertTrue(
+        $this->assertFalse(
             $factory->accept($document, ResourceLanguage::default()),
-            'should be accepted with query string',
+            'should not be accepted if alternative documents are disabled',
         );
     }
 
     public function testAcceptWithoutUrl(): void
     {
-        $factory = $this->createFactory();
+        $factory = $this->createFactory(addAlternativeDocuments: true);
         $document = $this->createStub(Document::class);
         $this->assertFalse(
             $factory->accept($document, ResourceLanguage::default()),
@@ -66,8 +87,8 @@ class CityGovResourceFactoryTest extends TestCase
 
     public function testAcceptWithWrongUrl(): void
     {
-        $factory = $this->createFactory();
-        $document = $this->createDocument('/test.txt');
+        $factory = $this->createFactory(addAlternativeDocuments: true);
+        $document = $this->createDocument('/test.txt?cg_at_id=1');
         $this->assertFalse(
             $factory->accept($document, ResourceLanguage::default()),
             'should not be accepted',

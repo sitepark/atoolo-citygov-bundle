@@ -21,14 +21,25 @@ class CityGovResourceFactory implements ResourceFactory
         private readonly ChannelAttributes $channelAttributes,
     ) {}
 
+    /**
+     * Only accepts the alternative documents (`?cg_at_id=`) of the
+     * citygov indexer. All other documents are left to the default
+     * factories, which preserve query parameters such as `?date=`.
+     */
     public function accept(Document $document, ResourceLanguage $lang): bool
     {
-        $location = $this->getUrl($document);
-        if ($location === null) {
+        if (!$this->channelAttributes->addAlternativeDocuments) {
             return false;
         }
-        $location = explode('?', $location)[0];
-        return str_ends_with($location, '.php');
+        $url = $this->getUrl($document);
+        if ($url === null) {
+            return false;
+        }
+        $location = explode('?', $url)[0];
+        if (!str_ends_with($location, '.php')) {
+            return false;
+        }
+        return $this->getAlternativeTitleParam($url) !== null;
     }
 
     public function create(Document $document, ResourceLanguage $lang): Resource
@@ -53,10 +64,7 @@ class CityGovResourceFactory implements ResourceFactory
         Document $document,
     ): Resource {
         $docUrl = $this->getUrl($document) ?? '';
-        $queryString = parse_url($docUrl, PHP_URL_QUERY);
-        parse_str(is_string($queryString) ? $queryString : '', $queryParams);
-
-        $atParam = $queryParams['cg_at_id'] ?? null;
+        $atParam = $this->getAlternativeTitleParam($docUrl);
         if ($atParam === null) {
             return $resource;
         }
@@ -93,6 +101,14 @@ class CityGovResourceFactory implements ResourceFactory
             lang: $resource->lang,
             data: new DataBag($data),
         );
+    }
+
+    private function getAlternativeTitleParam(string $url): ?string
+    {
+        $queryString = parse_url($url, PHP_URL_QUERY);
+        parse_str(is_string($queryString) ? $queryString : '', $queryParams);
+        $atParam = $queryParams['cg_at_id'] ?? null;
+        return is_string($atParam) ? $atParam : null;
     }
 
     private function getUrl(Document $document): ?string
